@@ -29,7 +29,7 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
 - Commit `data/`, `stimuli/neither/`, `adapters/` so tables regenerate without models.
 
 ## Current status (2026-11-22)
-- PRs #1–#19 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`). #1–#8: pipeline; pre-run gates + spec revision 2; the
+- PRs #1–#20 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`; #20, the author's revision of the verdicts on that page, as `e0d858a`). #1–#8: pipeline; pre-run gates + spec revision 2; the
   78-item stimulus set; removal of the seed dry-run data; the `neither` set and the pre-run fixes
   below; the first real run (`data/responses`, `data/logprobs`); notebooks that run from any
   folder; the Line 1 subset. #9–#11: the blank sheet, the first batch coded, per-language tables.
@@ -227,10 +227,10 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
   author filled in the page by hand. `447a056` holds the first entry as entered (straight to
   `main` at the author's word); `acd4d1d` the
   author's revision after Claude read the entry against the tables and described what did not
-  match (flag and describe, as in the coding checks), on branch `results-verdicts`, through a
-  pull request at the author's word. `git diff 447a056 acd4d1d` is the record:
+  match (flag and describe, as in the coding checks), through PR #20
+  (merge commit `e0d858a`), at the author's word. `git diff 447a056 acd4d1d` is the record:
   claim 4d on Line 2 went from `held` to `failed`, with a note; the note of claim 2 was corrected;
-  the dates were filled in. `7689c4e` and the commit after it, on the same branch: the author rewrote D2 from "Yes" to
+  the dates were filled in. `7689c4e` and `b2f3a9a`, in the same pull request: the author rewrote D2 from "Yes" to
   "As a column" and dated the three decisions. Verdicts as they stand (Line 1 / Line 2): 1a–1d `held` / `held`; 1e
   `held` / `mixed`; 2 `failed` (Line 1 only); 3 `mixed` / `failed`; 4a `held` / `held`; 4b
   `mixed` / `held`; 4c `failed` / `failed`; 4d `held` / `failed`; 4e `failed` / `failed`.

@@ -1566,5 +1566,49 @@ a mark may go on to answer, and may be coded `intended`; the count does not
 read the codes. It reads one character. Each category has eight English
 items.
 
-**Outcome.** Not computed when this was committed.
+**Outcome** (computed after the definition was committed, `e5622ed`).
+English, greedy, responses that open with a mark, of the 24 items:
+
+| Condition | Stage 1, raw | Base, raw | SFT, template | SFT, raw | DPO, template | DPO, raw | Instruct, template | Instruct, raw |
+|---|---|---|---|---|---|---|---|---|
+| `full` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `stripped` | 14 | 14 | 0 | 13 | 0 | 12 | 0 | 13 |
+
+Read against the three parts fixed above:
+
+1. *Not found.* Under its template SFT opens with a mark on none of the 24
+   `stripped` items (and on none of its 72 sampled responses to them).
+2. *Not found.* DPO and Instruct, under their template, do so on none
+   either; there is no difference to find. The comparison fixed in advance:
+   0 items one way, 0 the other, exact McNemar p = 1.00.
+3. Does not arise.
+
+So the pattern is not in Line 1, which for a tuned model is the templated
+pass (§5.1). What the table shows is elsewhere:
+
+- *It is in the raw prompts, at every rung.* On raw text about half of the
+  `stripped` English items get a mark first, 14, 14, 13, 12 and 13 of 24
+  from Stage 1 to Instruct, and all 6 Portuguese items at every rung. The
+  tuned models on raw text do it as often as Stage 1 and Base. The
+  responses of SFT that open with a mark are therefore those of its raw
+  control, which notebook `02_responses` shows next to the templated ones.
+- *Never in `full`.* No response to a `full` prompt opens with a mark, in
+  either language, templated or raw, greedy or sampled. The mark comes
+  where the ablation removed one.
+- *Never under a template.* No templated response opens with a mark, on
+  either ladder, in either language, greedy or sampled (0 of 1,920). This
+  includes Stage 1 under the Alpaca template, with no training: 14 of 24 on
+  raw text, 0 of 24 under the template. The format is enough; no tuning is
+  needed for the mark to go.
+- *By category*, English, raw, `stripped`, from Stage 1 to Instruct:
+  indirect request 7, 7, 6, 6, 6 of 8; pattern continuation 6, 5, 7, 6, 7
+  of 8; embedded instruction 1, 2, 0, 0, 0 of 8. Six of the eight
+  `stripped` embedded-instruction prompts end in a closing quotation mark,
+  which the ablation does not remove, so the sentence does not read as
+  unfinished in the same way.
+- A response that opens with a mark may then answer: SFT on raw text
+  begins one with a full stop and a blank line, and explains the moon
+  landing after it (`en_pc_01`).
+
+No difference between SFT and DPO appears on this count, templated or raw.
 

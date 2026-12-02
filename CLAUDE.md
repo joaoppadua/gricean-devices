@@ -254,6 +254,22 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
   prompt does (the template control removes that token together with the markers; which form AI2
   trained with is not checked); `<|user|>` and `<|assistant|>` are not single tokens. No run,
   number or rule changed.
+- **Empty responses, a post hoc count** (2026-12-02, PR #23, open, not merged; branch
+  `empty-responses`; spec §13.2): the author saw empty cards in notebook 2 for the raw template
+  control and asked why. The model had ended at once (SFT, `en_ei_04`, raw, run again: first token
+  `<|endoftext|>`, p = 0.36). No table showed it: that pass is not hand-coded, and Line 2 cannot
+  show that a model stops. `report.empty_table` counts every stored response with no text (greedy
+  and sampled, raw control included), per language; `gricean report` writes
+  `paper/<ladder>/empty{,_pt}.csv`; `paper/RESULTS.md` shows the greedy counts in its post hoc
+  section (`table=empty` in `results.TABLES`; the page now has 23 generated blocks). English,
+  greedy, `full`, raw: 0, 1, 20, 10, 9 of 48 (Stage 1 to Instruct); `embedded`: 0, 1, 12, 0, 1 of
+  24. No empty response under a template; none on the self-run ladder. Seen before the table was
+  defined, and said so in the spec: the pooled count 1, 18, 41, 21, 20 of 78 and the author's
+  reading that it halves from SFT to DPO. Limits: 15 of Base's 18 are Portuguese, so emptiness on
+  raw text is not only a mark of tuning; no test compares rungs; non-empty raw responses were
+  never coded. The reading is the author's; the spec gives counts and limits only.
+- PR #22 (open, not merged; branch `responses-notebook-display`): notebook 2 shows each response
+  in its own card as plain text; empty responses are labelled.
 - Next: the experiment pipeline is complete and the outcomes are recorded; the author drafts the
   paper. Open for the author (spec §11): only the Ouyang et al. pairs (D3, deferred). Open gaps: `make finetune` trains `full` first although smallest-first is the safer
   order; kappa is written per ladder folder although it is one number for the whole sample; no

@@ -1,10 +1,17 @@
 # Design spec: computational simulation for "LLMs are Gricean machines"
 
-Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21, note added 2026-12-02, post hoc count added 2026-12-02
+Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21, note added 2026-12-02, post hoc counts added 2026-12-02
 Status: revision 2 for author review
 Paper: Pádua, "LLMs are Gricean machines", Revista Texto Livre 2027 dossier
 
 ## Revision log
+
+**2026-12-02 (count added after the results; not part of the original
+design): opening punctuation.** §13.3 counts the responses that open with
+one of the marks the `stripped` version removes. The author noticed some in
+a notebook, in responses of SFT. The definition, the one comparison and the
+way the count will be read were committed before any response was counted;
+the outcome is committed apart.
 
 **2026-12-02 (count added after the results; not part of the original
 design): empty responses.** §13.2 counts the responses that have no text,
@@ -1025,6 +1032,8 @@ set is frozen alongside the stimuli.
   Two tables and one exploratory comparison.
 - Post hoc, and reported as such (§13.2): the count of empty responses,
   per language, every pass. One table and no test.
+- Post hoc, and reported as such (§13.3): responses that open with a mark
+  the `stripped` version removed. One table and one exploratory comparison.
 
 ## 7. Self-run fine-tune
 
@@ -1501,3 +1510,105 @@ Portuguese:
   (§5.1). The `embedded` row above is where they weigh: 12 of SFT's 24
   English `embedded` responses are empty, against 0 and 1 for DPO and
   Instruct.
+
+### 13.3 Opening punctuation (added 2026-12-02)
+
+**What prompted it.** Reading responses in notebook `02_responses`, the
+author saw that SFT sometimes begins its response to a `stripped` prompt
+with a punctuation mark. The `stripped` version has no punctuation (§4.3):
+the marks `?!.,;:` are removed, with the politeness words. A response that
+begins with such a mark goes on writing the user's sentence before it
+answers. The author's question: does this happen across the kinds of
+prompt, and less after DPO than after SFT?
+
+**What was known before the definition.** The author had read some
+responses of SFT to `stripped` prompts in the notebook and no count. No
+response to a `stripped` prompt had been read or counted by Claude Code, in
+this or in an earlier session's record. The definition below was committed
+before the count was run on the stored responses (the commit that adds
+this paragraph has no outcome; the next one has it).
+
+**The count.**
+
+- *Unit.* The first character of a stored response that is not a space or
+  a line break. It is a *mark* if it is one of `strip_punctuation` in
+  `stimuli/ablation.yaml` (`?!.,;:`, read from the frozen file);
+  *other punctuation* if it is any other punctuation character (a quotation
+  mark, a dash), counted apart; *no text* if the response has no such
+  character (§13.2). Anything else is text.
+- *Responses.* Every stored response to the items that have a `stripped`
+  version: 24 English and 6 Portuguese items, in three categories (indirect
+  request, embedded instruction, pattern continuation). Greedy and sampled,
+  templated and raw, both ladders. No code is used.
+- *Baseline.* The `full` version of the same items, counted in the same
+  way. The marks are not missing there, so a response that opens with one
+  in `full` is not supplying what the ablation removed.
+- *Cells.* Mode, condition (`full`, `stripped`), category, model, and
+  whether the prompt was templated. One file per language (§4.4).
+- `gricean.opening`; files `paper/<ladder>/opening.csv`, `opening_pt.csv`
+  and `opening.txt`, written by `gricean report`.
+
+**The one comparison, fixed here.** SFT against DPO, greedy responses to the
+templated `stripped` prompts, English, the same 24 items: on how many items
+each opens with a mark, and the exact two-sided McNemar test on the items
+where they differ. It is exploratory. No other test is run on this count.
+
+**How it will be read, fixed here.** The pattern the author asks about has
+three parts, each a reading of the table and not a threshold:
+
+1. under its template, SFT opens with a mark on some `stripped` items, and
+   on fewer of the same items in `full`;
+2. DPO and Instruct do so on fewer `stripped` items than SFT;
+3. parts 1 and 2 show in each of the three categories, not in one alone.
+
+**What the count cannot say, known beforehand.** A response that opens with
+a mark may go on to answer, and may be coded `intended`; the count does not
+read the codes. It reads one character. Each category has eight English
+items.
+
+**Outcome** (computed after the definition was committed, `e5622ed`).
+English, greedy, responses that open with a mark, of the 24 items:
+
+| Condition | Stage 1, raw | Base, raw | SFT, template | SFT, raw | DPO, template | DPO, raw | Instruct, template | Instruct, raw |
+|---|---|---|---|---|---|---|---|---|
+| `full` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `stripped` | 14 | 14 | 0 | 13 | 0 | 12 | 0 | 13 |
+
+Read against the three parts fixed above:
+
+1. *Not found.* Under its template SFT opens with a mark on none of the 24
+   `stripped` items (and on none of its 72 sampled responses to them).
+2. *Not found.* DPO and Instruct, under their template, do so on none
+   either; there is no difference to find. The comparison fixed in advance:
+   0 items one way, 0 the other, exact McNemar p = 1.00.
+3. Does not arise.
+
+So the pattern is not in Line 1, which for a tuned model is the templated
+pass (§5.1). What the table shows is elsewhere:
+
+- *It is in the raw prompts, at every rung.* On raw text about half of the
+  `stripped` English items get a mark first, 14, 14, 13, 12 and 13 of 24
+  from Stage 1 to Instruct, and all 6 Portuguese items at every rung. The
+  tuned models on raw text do it as often as Stage 1 and Base. The
+  responses of SFT that open with a mark are therefore those of its raw
+  control, which notebook `02_responses` shows next to the templated ones.
+- *Never in `full`.* No response to a `full` prompt opens with a mark, in
+  either language, templated or raw, greedy or sampled. The mark comes
+  where the ablation removed one.
+- *Never under a template.* No templated response opens with a mark, on
+  either ladder, in either language, greedy or sampled (0 of 1,920). This
+  includes Stage 1 under the Alpaca template, with no training: 14 of 24 on
+  raw text, 0 of 24 under the template. The format is enough; no tuning is
+  needed for the mark to go.
+- *By category*, English, raw, `stripped`, from Stage 1 to Instruct:
+  indirect request 7, 7, 6, 6, 6 of 8; pattern continuation 6, 5, 7, 6, 7
+  of 8; embedded instruction 1, 2, 0, 0, 0 of 8. Six of the eight
+  `stripped` embedded-instruction prompts end in a closing quotation mark,
+  which the ablation does not remove, so the sentence does not read as
+  unfinished in the same way.
+- A response that opens with a mark may then answer: SFT on raw text
+  begins one with a full stop and a blank line, and explains the moon
+  landing after it (`en_pc_01`).
+
+No difference between SFT and DPO appears on this count, templated or raw.
+

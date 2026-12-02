@@ -340,3 +340,44 @@ def test_empty_block_reads_its_language_and_refuses_what_is_not_there(tmp_path):
         results.render_block(results.parse_spec("table=empty ladder=t"), tmp_path)
     with pytest.raises(ValueError):
         results.parse_spec("table=empty ladder=t condition=full")
+
+
+# --- opening punctuation, post hoc (spec 13.3) ---
+
+def write_opening(paper: Path, ladder: str = "t", comparison: bool = True) -> None:
+    out = paper / ladder; out.mkdir(parents=True, exist_ok=True)
+    cols = ["mode", "condition", "category", "model", "prompt", "n", "no_text", "mark", "other_punctuation"]
+    pd.DataFrame([
+        ["greedy", "full", "indirect_request", "olmo_stage1", "raw", 8, 0, 1, 0],
+        ["greedy", "stripped", "indirect_request", "olmo_stage1", "raw", 8, 0, 6, 0],
+        ["greedy", "stripped", "pattern_continuation", "olmo_stage1", "raw", 8, 1, 5, 1],
+        ["greedy", "full", "indirect_request", "olmo_sft", "template", 8, 0, 0, 0],
+        ["greedy", "stripped", "indirect_request", "olmo_sft", "template", 8, 0, 3, 0],
+        ["greedy", "stripped", "indirect_request", "olmo_sft", "raw", 8, 4, 2, 0],
+        ["sample", "stripped", "indirect_request", "olmo_sft", "template", 24, 0, 20, 0],
+    ], columns=cols).to_csv(out / "opening.csv", index=False)
+    (out / "opening.txt").write_text("# opening punctuation\nmarks=?!.,;:\n" + (
+        "olmo_sft vs olmo_dpo: n=24 both=1 only_first=5 only_second=0 neither=18 mcnemar_exact_p=0.0625\n"
+        if comparison else ""))
+
+
+def test_opening_block_gives_the_counts_the_marks_and_the_comparison(tmp_path):
+    write_opening(tmp_path)
+    block = results.render_block(results.parse_spec("table=opening ladder=t"), tmp_path)
+    assert block.splitlines()[0] == ("Post hoc (spec §13.3). English, greedy responses to the items that have a "
+                                     "`stripped` version: those that open with one of the marks `?!.,;:`, of the "
+                                     "responses in each cell (`paper/t/opening.csv`).")
+    assert rows(block) == [["Condition", "Stage 1, raw", "SFT, template", "SFT, raw"],
+                           ["`full`", "1/8", "0/8", "—"],
+                           ["`stripped`", "11/16", "3/8", "2/8"]]
+    assert block.splitlines()[-1] == ("Exploratory comparison fixed in advance, SFT against DPO, templated `stripped` "
+                                      "prompts: 5 items one way, 0 the other; exact McNemar p = 0.06.")
+
+
+def test_opening_block_without_a_comparison_and_without_its_file(tmp_path):
+    write_opening(tmp_path, comparison=False)
+    block = results.render_block(results.parse_spec("table=opening ladder=t"), tmp_path)
+    assert block.splitlines()[-1].startswith("| `stripped`")
+    (tmp_path / "t" / "opening.txt").unlink()
+    with pytest.raises(ValueError, match="opening.txt"):
+        results.render_block(results.parse_spec("table=opening ladder=t"), tmp_path)

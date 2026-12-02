@@ -1,0 +1,4 @@
+# opening punctuation (spec 13.3): post hoc, responses to the ablated items
+marks=?!.,;:
+# exploratory: fixed before any count in spec 13.3; greedy, templated, `stripped`, English
+olmo_sft vs olmo_dpo: n=24 both=0 only_first=0 only_second=0 neither=24 mcnemar_exact_p=1.0000

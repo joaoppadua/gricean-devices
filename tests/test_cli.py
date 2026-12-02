@@ -61,6 +61,7 @@ def test_full_pipeline_with_fakes(tmp_path: Path, monkeypatch):
     assert cli.main(["report", "--ladder", "t"]) == 0
     assert (root / "paper/t/intent.csv").exists() and (root / "paper/t/examples.md").exists()
     assert (root / "paper/t/correctness.csv").exists()          # correctness, for responses that follow a reading
+    assert "marks=" in (root / "paper/t/opening.txt").read_text()     # post hoc (spec 13.3), from the responses alone
     assert (root / "paper/t/logodds_template_control.csv").exists()   # the raw control is reported from Line 2
     assert not (root / "paper/t/template_control.csv").exists()
     assert not (root / "paper/t/kappa.txt").exists()            # coder 2's sheet is still blank

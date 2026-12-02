@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .io import item_stamp, merge_fresh, write_jsonl
+from .io import item_stamp, merge_fresh, read_jsonl, write_jsonl
 from .lm import DECODING, LM, ModelSpec, spec_stamp
 from .stimuli import Item
 
@@ -69,3 +69,22 @@ def run_generate(model: LM, spec: ModelSpec, items: list[Item], *, template: boo
     if new_rows:
         write_jsonl(path, keep + new_rows)
     return len(new_rows)
+
+
+def prompt_forms(specs: list[ModelSpec], root: Path = Path("data/responses")) -> dict[tuple[str, str], dict[str, str]]:
+    """(item_id, version) -> {form: the prompt as the models received it}, from the stored responses.
+
+    The form of a templated row is its model's `template` ("chat", "alpaca"); of an untemplated
+    row, "none". Nothing is rendered here, so no tokenizer is needed and the text is the one that
+    ran. Two models that gave one form two different texts for the same item and version are
+    refused: such models do not share a template and must be read apart."""
+    forms: dict[tuple[str, str], dict[str, str]] = {}
+    for spec in specs:
+        for template in (True, False):
+            for row in read_jsonl(response_path(spec.name, template, root)):
+                form = spec.template if row["template"] else "none"
+                seen = forms.setdefault((row["item_id"], row["version"]), {})
+                if seen.setdefault(form, row["prompt_text"]) != row["prompt_text"]:
+                    raise ValueError(f"{spec.name}: form {form!r} has two texts for "
+                                     f"{row['item_id']} / {row['version']}")
+    return forms

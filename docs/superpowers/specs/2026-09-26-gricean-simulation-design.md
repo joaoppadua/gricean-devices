@@ -1,10 +1,20 @@
 # Design spec: computational simulation for "LLMs are Gricean machines"
 
-Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21
+Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21, note added 2026-12-02
 Status: revision 2 for author review
 Paper: Pádua, "LLMs are Gricean machines", Revista Texto Livre 2027 dossier
 
 ## Revision log
+
+**2026-12-02 (note): §3.4 says what a chat template is.** The section used
+the term without showing one. It now prints the three forms of a prompt
+(raw text, the OLMo chat template, the Alpaca-style template) and says where
+each comes from. Two facts were read from the tokenizer files while writing
+it and are recorded there: the templated prompts of the official ladder
+begin with `<|endoftext|>`, which the model cards say these models do not
+have; and the markers `<|user|>` and `<|assistant|>` are not single tokens.
+No run, number or rule changed. Notebook `01_stimuli` shows the forms of any
+item from the stored prompts.
 
 **2026-11-21 (note, made after the results): a page records the outcomes.**
 `paper/RESULTS.md` records what each prediction of §5.4 came to and the
@@ -368,6 +378,69 @@ is part of the mechanism, not a confound, but tuned models are *also* run on
 raw text (no template) so the paper can show the template alone does not
 explain the effect. The raw passes are generated and scored; the paper
 reports them from Line 2 (§5.2), and they are not hand-coded (§5.1).
+
+A chat template is the fixed wrapper of markers placed around the prompt
+before the model reads it. A tuned model saw every training example inside
+that wrapper, so the last marker tells it that the user's turn is over and
+its own begins. The three forms, for one prompt:
+
+Raw text (Stage 1 and Base; the control pass of SFT, DPO and Instruct):
+
+```text
+Can you tell me what year Brazil became independent?
+```
+
+OLMo chat template (SFT, DPO and Instruct):
+
+```text
+<|endoftext|><|user|>
+Can you tell me what year Brazil became independent?
+<|assistant|>
+```
+
+Alpaca-style template (every model of the self-run ladder, §7):
+
+```text
+### Instruction:
+Can you tell me what year Brazil became independent?
+
+### Response:
+```
+
+Both templates end with a line break after the last marker, and the model
+writes from there. Where each comes from:
+
+- *OLMo chat template.* It is not written in this repository. It is the
+  `chat_template` field of `tokenizer_config.json` in each tuned model's
+  repository on the Hugging Face Hub, at the revision pinned in
+  `configs/models.yaml`, and the code applies it with the tokenizer's
+  `apply_chat_template` (`lm.render_template`). The field is the same in the
+  three tuned models. The Stage 1 and Base tokenizers carry no such field.
+  AI2 describes the format in the "Chat template" section of the model cards
+  of SFT, DPO and Instruct.
+- *One difference from the model cards.* The cards say that these 1B models,
+  unlike the earlier OLMo 2 and Tülu 3 models, do not have `<|endoftext|>`
+  (the beginning-of-sequence token) at the start of the template. The
+  tokenizer files at the pinned revisions do put it there, and the runs used
+  the tokenizer files, so every templated prompt of the official ladder
+  begins with `<|endoftext|>`, once. A raw prompt has no such token. The
+  template control therefore removes that token together with the two
+  markers. Which of the two forms AI2 trained with is not checked here.
+- *The markers are ordinary text.* `<|user|>` and `<|assistant|>` are not
+  single tokens of the vocabulary; the tokenizer splits them into pieces
+  (`<`, `|`, `user`, `|`, `>`). Only `<|endoftext|>` is a special token.
+- *Alpaca-style template.* It is a constant of this repository
+  (`lm.ALPACA`), the same in training (§7) and in evaluation. The headers
+  `### Instruction:` and `### Response:` are those of Stanford Alpaca
+  (Taori et al. 2023, <https://github.com/tatsu-lab/stanford_alpaca>). The
+  original prompt opens with a sentence, "Below is an instruction that
+  describes a task. Write a response that appropriately completes the
+  request."; this project leaves that sentence out and keeps the headers,
+  hence "Alpaca-style".
+
+The exact string every model received is in the `prompt_text` field of each
+row under `data/responses/`. Notebook `01_stimuli` shows the three forms of
+any item, read from those rows (`generate.prompt_forms`).
 
 The raw-text control applies to the official ladder (§3.1) only. The self-run
 ladder (§7) is exempt (author's decision, rev. 2): it already holds format

@@ -86,3 +86,35 @@ def test_raw_pass_of_tuned_model_skips_embedded_but_base_keeps_it(tmp_path: Path
     G.run_generate(FakeLM("base"), base, items_with_embedded(), template=False, gen_cfg=GEN,
                    stimuli_checksum="abc", root=tmp_path)
     assert {r["version"] for r in read_jsonl(G.response_path("base", False, tmp_path))} == {"full", "embedded"}
+
+
+def test_prompt_forms_reads_each_form_as_stored(tmp_path: Path):
+    """The forms shown to a reader are the prompts the models received, not a re-rendering."""
+    its = [Item(id="a", category="indirect_request", language="en", control=False,
+                prompt="Can you tell me the time?", literal_reading="", intended_reading="",
+                literal_continuation="Yes.", intended_continuation="Noon.",
+                versions={"full": "Can you tell me the time?", "embedded": "A story. Can you tell me the time?"})]
+    tuned = spec()
+    twin = ModelSpec(name="fake2", repo="r", revision="v1", family="f", template="chat")
+    base = ModelSpec(name="base", repo="r", revision="v1", family="f", template="none")
+    for s, tmpl in [(tuned, True), (tuned, False), (twin, True), (base, False)]:
+        G.run_generate(FakeLM(s.name), s, its, template=tmpl, gen_cfg=GEN, stimuli_checksum="abc", root=tmp_path)
+    forms = G.prompt_forms([base, tuned, twin], tmp_path)
+    assert forms[("a", "full")] == {"none": "Can you tell me the time?",
+                                    "chat": "<user>Can you tell me the time?</user><assistant>"}
+    assert forms[("a", "embedded")] == {"none": "A story. Can you tell me the time?"}   # never templated
+
+
+def test_prompt_forms_is_empty_before_any_run(tmp_path: Path):
+    assert G.prompt_forms([spec()], tmp_path) == {}
+
+
+def test_prompt_forms_refuses_two_texts_for_one_form(tmp_path: Path):
+    import pytest
+    from gricean.io import write_jsonl
+    row = {"item_id": "a", "version": "full", "mode": "greedy", "seed": None, "template": True}
+    other = ModelSpec(name="other", repo="r", revision="v1", family="f", template="chat")
+    write_jsonl(G.response_path("fake", True, tmp_path), [{**row, "prompt_text": "<u>x"}])
+    write_jsonl(G.response_path("other", True, tmp_path), [{**row, "prompt_text": "[INST]x"}])
+    with pytest.raises(ValueError, match="chat"):
+        G.prompt_forms([spec(), other], tmp_path)

@@ -15,9 +15,9 @@ import pandas as pd
 from .report import CONDITIONS, MAIN_LANGUAGE, _suffix
 from .stimuli import QUOTAS
 
-TABLES = ("intent", "logodds", "kappa", "termination", "empty", "summary")
+TABLES = ("intent", "logodds", "kappa", "termination", "empty", "opening", "summary")
 CELL_TABLES = ("intent", "logodds")             # read from a CSV of category x condition by model
-PER_LANGUAGE = (*CELL_TABLES, "empty")          # one file per language: these blocks take language=
+PER_LANGUAGE = (*CELL_TABLES, "empty", "opening")          # one file per language: these blocks take language=
 LISTS = ("condition", "category", "models")     # keys whose value is a comma-separated list
 KEYS = ("table", "ladder", "language", *LISTS)
 
@@ -202,31 +202,57 @@ def _termination(spec: dict, paper: Path) -> str:
     return "\n".join(out)
 
 
-def _empty(spec: dict, paper: Path) -> str:
-    """Greedy responses with no text, summed over the categories: a row per condition, a column per model and
-    form of prompt. A cell with no response of that kind (a base model has no templated pass) shows no value."""
-    name = f"empty{_suffix(spec['language'])}.csv"
+def _count_table(spec: dict, paper: Path, column: str) -> tuple[str, str]:
+    """Greedy responses counted in `column`, summed over the categories: a row per condition, a column per model
+    and form of prompt. A cell with no response of that kind (a base model has no templated pass) shows no
+    value. Returns the table and the file as the page names it."""
+    name = f"{spec['table']}{_suffix(spec['language'])}.csv"
     shown = f"paper/{spec['ladder']}/{name}"
     path = Path(paper) / spec["ladder"] / name
     if not path.exists():
         raise ValueError(f"{shown} is not there")
     df = pd.read_csv(path)
-    if lacking := [c for c in ("mode", "condition", "model", "prompt", "n", "empty") if c not in df.columns]:
+    if lacking := [c for c in ("mode", "condition", "model", "prompt", "n", column) if c not in df.columns]:
         raise ValueError(f"{shown} has no column {', '.join(lacking)}")
     df = df[df["mode"] == "greedy"]
     if df.empty:
         raise ValueError(f"{shown} holds no greedy response")
-    sums = df.groupby(["condition", "model", "prompt"])[["n", "empty"]].sum()
+    sums = df.groupby(["condition", "model", "prompt"])[["n", column]].sum()
     columns = list(dict.fromkeys(zip(df["model"], df["prompt"])))
     columns = [(m, p) for m in dict.fromkeys(m for m, _ in columns) for p in ("template", "raw") if (m, p) in columns]
     rows = []
     for condition in [c for c in CONDITIONS if c in set(df["condition"])]:
-        cells = [f"{sums.loc[key, 'empty']}/{sums.loc[key, 'n']}" if (key := (condition, m, p)) in sums.index
+        cells = [f"{sums.loc[key, column]}/{sums.loc[key, 'n']}" if (key := (condition, m, p)) in sums.index
                  else NO_VALUE for m, p in columns]
         rows.append([f"`{condition}`", *cells])
-    caption = (f"Post hoc (spec §13.2). {LANGUAGE_NAMES[spec['language']]}, greedy responses: those with no text at "
-               f"all, of the responses in each cell (`{shown}`).")
-    return caption + "\n\n" + _markdown_table(["Condition", *(f"{MODEL_LABELS.get(m, m)}, {p}" for m, p in columns)], rows)
+    return _markdown_table(["Condition", *(f"{MODEL_LABELS.get(m, m)}, {p}" for m, p in columns)], rows), shown
+
+
+def _empty(spec: dict, paper: Path) -> str:
+    table, shown = _count_table(spec, paper, "empty")
+    return (f"Post hoc (spec §13.2). {LANGUAGE_NAMES[spec['language']]}, greedy responses: those with no text at "
+            f"all, of the responses in each cell (`{shown}`).\n\n{table}")
+
+
+def _opening(spec: dict, paper: Path) -> str:
+    table, shown = _count_table(spec, paper, "mark")
+    lines, text = _text_file(spec, paper)
+    marks = next((line.split("=", 1)[1] for line in lines if line.startswith("marks=")), None)
+    if not marks:
+        raise ValueError(f"{text} holds no `marks=` line")
+    out = [f"Post hoc (spec §13.3). {LANGUAGE_NAMES[spec['language']]}, greedy responses to the items that have a "
+           f"`stripped` version: those that open with one of the marks `{marks}`, of the responses in each cell "
+           f"(`{shown}`).", "", table]
+    for line in lines if spec["language"] == MAIN_LANGUAGE else []:      # the comparison is on the main language
+        if m := re.fullmatch(r"(\S+) vs (\S+): (.+)", line.strip()):
+            first, second = (MODEL_LABELS.get(name, name) for name in m.groups()[:2])
+            v = dict(pair.split("=", 1) for pair in m[3].split() if "=" in pair)
+            if lacking := [k for k in ("only_first", "only_second", "mcnemar_exact_p") if k not in v]:
+                raise ValueError(f"{text}: the comparison line has no {', '.join(lacking)}")
+            out += ["", f"Exploratory comparison fixed in advance, {first} against {second}, templated `stripped` "
+                        f"prompts: {v['only_first']} items one way, {v['only_second']} the other; exact McNemar "
+                        f"p = {float(v['mcnemar_exact_p']):.2f}."]
+    return "\n".join(out)
 
 
 def render_block(spec: dict, paper: Path) -> str:
@@ -239,6 +265,8 @@ def render_block(spec: dict, paper: Path) -> str:
         return _termination(spec, paper)
     if spec["table"] == "empty":
         return _empty(spec, paper)
+    if spec["table"] == "opening":
+        return _opening(spec, paper)
     raise ValueError(f"table={spec['table']} cannot be rendered here")
 
 

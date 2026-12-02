@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from . import coding, generate, logprobs, neither, report, results, stimuli, turns
+from . import coding, generate, logprobs, neither, opening, report, results, stimuli, turns
 from .lm import expected_templates, ladders, load_model, load_registry, neither_source
 
 CONFIGS = Path("configs")
@@ -121,6 +121,12 @@ def cmd_report(args, loader) -> int:
                            c2 if c2.exists() else None, Path("data/responses"), Path("data/logprobs"),
                            models, Path("paper") / args.ladder, expected_templates())
     print(summary)
+    if Path("stimuli/ablation.yaml").exists():          # post hoc (spec 13.3): the marks are those the ablation removes
+        marks = stimuli._load_ablation(Path("stimuli"))["strip_punctuation"]
+        comparison = opening.COMPARISON if set(opening.COMPARISON) <= set(models) else None
+        print(opening.build(Path("data/responses"), models, Path("paper") / args.ladder, marks, comparison))
+    else:
+        print("opening punctuation skipped: stimuli/ablation.yaml is not there")
     if LENGTHS.exists() and CALIBRATION.exists():       # post hoc (spec 13.1); absent before `turns --count`
         print(_turn_tables(args.ladder))
     return 0

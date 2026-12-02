@@ -29,7 +29,7 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
 - Commit `data/`, `stimuli/neither/`, `adapters/` so tables regenerate without models.
 
 ## Current status (2026-12-02)
-- PRs #1–#20 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`; #20, the author's revision of the verdicts on that page, as `e0d858a`). #1–#8: pipeline; pre-run gates + spec revision 2; the
+- PRs #1–#21 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`; #20, the author's revision of the verdicts on that page, as `e0d858a`; #21, the chat template explained in the spec and shown in notebook 1, as `8bba0aa`). #1–#8: pipeline; pre-run gates + spec revision 2; the
   78-item stimulus set; removal of the seed dry-run data; the `neither` set and the pre-run fixes
   below; the first real run (`data/responses`, `data/logprobs`); notebooks that run from any
   folder; the Line 1 subset. #9–#11: the blank sheet, the first batch coded, per-language tables.
@@ -239,7 +239,7 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
   them: the wording of the notes, their spelling, "Simpson's Paradox" in claims 3 and 4a, and
   the empty `Decided on` line of claim 4e. Read the page, not this
   summary, before quoting a verdict.
-- **Chat template explained** (2026-12-02, PR #21, open, not merged; branch `spec-chat-template`):
+- **Chat template explained** (2026-12-02, PR #21, merge commit `8bba0aa`):
   the author, reading the results, found that the spec never said what a chat template is. Spec
   §3.4 now prints the three forms of a prompt and their sources. The OLMo template is not written
   in this repo: it is the `chat_template` field of `tokenizer_config.json` in each tuned model's

@@ -1,10 +1,20 @@
 # Design spec: computational simulation for "LLMs are Gricean machines"
 
-Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21, note added 2026-12-02
+Date: 2026-09-26, revised 2026-11-08, amended 2026-11-11, notes added 2026-11-12, 2026-11-14, 2026-11-15 and 2026-11-16, amended 2026-11-18, notes added 2026-11-19 and 2026-11-20, post hoc analysis added 2026-11-20, note added 2026-11-21, note added 2026-12-02, post hoc count added 2026-12-02
 Status: revision 2 for author review
 Paper: Pádua, "LLMs are Gricean machines", Revista Texto Livre 2027 dossier
 
 ## Revision log
+
+**2026-12-02 (count added after the results; not part of the original
+design): empty responses.** §13.2 counts the responses that have no text,
+by model, by condition and by whether the prompt was templated. The author
+noticed them in a notebook, in the raw template control of SFT and
+Instruct, a pass that Line 1 never coded (§5.1) and that Line 2 cannot show
+as empty (§5.2 scores continuations; it never asks whether the model
+stops). Some counts were seen before the table was defined, and §13.2 says
+which. No response was generated again for the table, no code changed, and
+no table that existed changed.
 
 **2026-12-02 (note): §3.4 says what a chat template is.** The section used
 the term without showing one. It now prints the three forms of a prompt
@@ -1013,6 +1023,8 @@ set is frozen alongside the stimuli.
   and the paper says how they were drawn.
 - Post hoc, and reported as such (§13.1): turn completion, English only.
   Two tables and one exploratory comparison.
+- Post hoc, and reported as such (§13.2): the count of empty responses,
+  per language, every pass. One table and no test.
 
 ## 7. Self-run fine-tune
 
@@ -1403,3 +1415,89 @@ template, Stage 1 opens with the intended reading on half the items and
 ends the turn on 4; an adapter trained on shuffled pairs ends every turn and
 follows the intended reading on none; only training on real pairs gives
 both. That is a dissociation in the counts above and not a tested claim.
+
+### 13.2 Empty responses (added 2026-12-02)
+
+**What prompted it.** Reading responses in notebook `02_responses`, the
+author found that SFT and Instruct had written nothing for `en_ei_04` on
+raw text, and asked whether the notebook had failed to load the responses.
+It had not: the stored response is the empty string. No table showed this.
+The raw pass of the tuned models is the template control (§3.4); it is not
+hand-coded (§5.1), and Line 2, which reports it, scores two continuations
+and cannot show that a model stops.
+
+**What was known before the table was defined.** That the run holds 385
+empty and 11 whitespace-only responses, and roughly where (recorded on
+2026-11-11, after the run). On 2026-12-02, before this section was written,
+one count was made in conversation: empty greedy responses to raw `full`
+prompts over all 78 items, both languages and the controls together: 1
+(Stage 1), 18 (Base), 41 (SFT), 21 (DPO), 20 (Instruct). The author read
+from it that the number halves from SFT to DPO and Instruct. The table
+below was defined after that count and that reading. It is not a prediction
+and it tests nothing.
+
+**The count.** A response is *empty* when the stored text is the empty
+string. With the decoding of §3.5, generation stops at the end-of-sequence
+token, so an empty string means that no text came before the end. One case
+was run again as a check (SFT, `en_ei_04`, `full`, raw): the model produced
+one token, `<|endoftext|>`, which had probability 0.36 as the first token;
+the next most likely had 0.055. No other case was run again. A response
+made only of spaces or line breaks is counted apart (`whitespace_only`) and
+is not in the numbers below.
+
+Every stored response is counted, greedy and sampled, the raw control
+included: the count rests on no code. Each language has its own file (§4.4).
+The cells are mode, condition (`full`, `stripped`, `embedded`, `control`),
+category, model, and whether the prompt was templated. The `embedded`
+version is never templated (§4.3), so it counts as raw for every model; for
+a tuned model it is the only raw prompt that is also its main condition.
+`report.empty_table`; files `paper/<ladder>/empty.csv` and `empty_pt.csv`,
+written by `gricean report`. `paper/RESULTS.md` shows the greedy counts,
+summed over the six categories.
+
+**Outcome.** English, greedy, empty responses of the responses in each cell:
+
+| Condition | Stage 1, raw | Base, raw | SFT, raw | DPO, raw | Instruct, raw |
+|---|---|---|---|---|---|
+| `full` | 0/48 | 1/48 | 20/48 | 10/48 | 9/48 |
+| `stripped` | 0/24 | 0/24 | 2/24 | 0/24 | 1/24 |
+| `embedded` | 0/24 | 1/24 | 12/24 | 0/24 | 1/24 |
+| `control` | 0/12 | 2/12 | 7/12 | 2/12 | 3/12 |
+
+Portuguese:
+
+| Condition | Stage 1, raw | Base, raw | SFT, raw | DPO, raw | Instruct, raw |
+|---|---|---|---|---|---|
+| `full` | 1/12 | 9/12 | 9/12 | 5/12 | 4/12 |
+| `stripped` | 0/6 | 0/6 | 0/6 | 0/6 | 0/6 |
+| `embedded` | 0/6 | 0/6 | 6/6 | 1/6 | 0/6 |
+| `control` | 0/6 | 6/6 | 5/6 | 4/6 | 4/6 |
+
+- Under its template no model of either ladder gave an empty response, in
+  either language, greedy or sampled.
+- The self-run ladder has no empty response at all (0 of 2,760), its
+  untemplated `embedded` prompts included. It has no raw pass (§3.4).
+- The totals agree with the record of the run: 385 empty (207 English, 178
+  Portuguese) and 11 whitespace-only, all on the official ladder.
+- The sampled responses go the same way in English, `full`, raw: 0, 1, 51,
+  13 and 11 of 144.
+
+**What limits the reading.**
+
+- Splitting by language changed one number of the first count. Of the 18
+  empty responses of Base, 15 are Portuguese (9 of 12 `full`, 6 of 6
+  controls) and 3 are English. Base has no instruction tuning beyond the
+  FLAN tokens of §3.1 and still ends at once on most Portuguese prompts. So
+  an empty response to a raw prompt is not only a mark of a model that
+  waits for its template.
+- No test compares two rungs. The fall from 20 to 10 and 9 (English,
+  `full`) is a reading of the table, on 48 items.
+- The count sees only responses with no text. The raw responses that are
+  not empty were never coded, so the table does not say whether a tuned
+  model that does write on raw text follows the intended reading.
+- The `<|endoftext|>` at the start of every templated prompt and of no raw
+  prompt (§3.4) differs between the two columns together with the markers.
+- The 41 empty responses inside Line 1 were already coded `neither` by rule
+  (§5.1). The `embedded` row above is where they weigh: 12 of SFT's 24
+  English `embedded` responses are empty, against 0 and 1 for DPO and
+  Instruct.

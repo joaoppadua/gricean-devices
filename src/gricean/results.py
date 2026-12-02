@@ -12,11 +12,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from .report import MAIN_LANGUAGE, _suffix
+from .report import CONDITIONS, MAIN_LANGUAGE, _suffix
 from .stimuli import QUOTAS
 
-TABLES = ("intent", "logodds", "kappa", "termination", "summary")
+TABLES = ("intent", "logodds", "kappa", "termination", "empty", "summary")
 CELL_TABLES = ("intent", "logodds")             # read from a CSV of category x condition by model
+PER_LANGUAGE = (*CELL_TABLES, "empty")          # one file per language: these blocks take language=
 LISTS = ("condition", "category", "models")     # keys whose value is a comma-separated list
 KEYS = ("table", "ladder", "language", *LISTS)
 
@@ -73,7 +74,8 @@ def parse_spec(text: str) -> dict:
     if table in CELL_TABLES and "condition" not in spec:
         raise ValueError(f"table={table} needs condition=")
     if table not in CELL_TABLES:                # these blocks show one file whole: there is nothing to select
-        if extra := [k for k in spec if k in (*LISTS, "language") or (k == "ladder" and table == "summary")]:
+        if extra := [k for k in spec if k in LISTS or (k == "language" and table not in PER_LANGUAGE)
+                     or (k == "ladder" and table == "summary")]:
             raise ValueError(f"table={table} does not take {', '.join(extra)}")
     spec.setdefault("language", MAIN_LANGUAGE)
     if spec["language"] not in QUOTAS:
@@ -200,6 +202,33 @@ def _termination(spec: dict, paper: Path) -> str:
     return "\n".join(out)
 
 
+def _empty(spec: dict, paper: Path) -> str:
+    """Greedy responses with no text, summed over the categories: a row per condition, a column per model and
+    form of prompt. A cell with no response of that kind (a base model has no templated pass) shows no value."""
+    name = f"empty{_suffix(spec['language'])}.csv"
+    shown = f"paper/{spec['ladder']}/{name}"
+    path = Path(paper) / spec["ladder"] / name
+    if not path.exists():
+        raise ValueError(f"{shown} is not there")
+    df = pd.read_csv(path)
+    if lacking := [c for c in ("mode", "condition", "model", "prompt", "n", "empty") if c not in df.columns]:
+        raise ValueError(f"{shown} has no column {', '.join(lacking)}")
+    df = df[df["mode"] == "greedy"]
+    if df.empty:
+        raise ValueError(f"{shown} holds no greedy response")
+    sums = df.groupby(["condition", "model", "prompt"])[["n", "empty"]].sum()
+    columns = list(dict.fromkeys(zip(df["model"], df["prompt"])))
+    columns = [(m, p) for m in dict.fromkeys(m for m, _ in columns) for p in ("template", "raw") if (m, p) in columns]
+    rows = []
+    for condition in [c for c in CONDITIONS if c in set(df["condition"])]:
+        cells = [f"{sums.loc[key, 'empty']}/{sums.loc[key, 'n']}" if (key := (condition, m, p)) in sums.index
+                 else NO_VALUE for m, p in columns]
+        rows.append([f"`{condition}`", *cells])
+    caption = (f"Post hoc (spec §13.2). {LANGUAGE_NAMES[spec['language']]}, greedy responses: those with no text at "
+               f"all, of the responses in each cell (`{shown}`).")
+    return caption + "\n\n" + _markdown_table(["Condition", *(f"{MODEL_LABELS.get(m, m)}, {p}" for m, p in columns)], rows)
+
+
 def render_block(spec: dict, paper: Path) -> str:
     """The Markdown of one generated block, without its markers and without a final line break."""
     if spec["table"] in CELL_TABLES:
@@ -208,6 +237,8 @@ def render_block(spec: dict, paper: Path) -> str:
         return _kappa(spec, paper)
     if spec["table"] == "termination":
         return _termination(spec, paper)
+    if spec["table"] == "empty":
+        return _empty(spec, paper)
     raise ValueError(f"table={spec['table']} cannot be rendered here")
 
 

@@ -299,3 +299,44 @@ def test_results_command_says_what_it_read(tmp_path, monkeypatch, capsys):
     (tmp_path / "paper/RESULTS.md").write_text(PAGE)
     assert cli.main(["results"]) == 0
     assert "2 claims, 2 decisions, 2 generated blocks" in capsys.readouterr().out
+
+
+# --- empty responses, post hoc (spec 13.2) ---
+
+def write_empty(paper: Path, ladder: str = "t", suffix: str = "") -> None:
+    out = paper / ladder; out.mkdir(parents=True, exist_ok=True)
+    cols = ["mode", "condition", "category", "model", "prompt", "n", "empty", "whitespace_only"]
+    pd.DataFrame([
+        ["greedy", "full", "indirect_request", "olmo_stage1", "raw", 8, 0, 0],
+        ["greedy", "full", "pattern_continuation", "olmo_stage1", "raw", 8, 1, 0],
+        ["greedy", "embedded", "indirect_request", "olmo_stage1", "raw", 8, 0, 0],
+        ["greedy", "control", "indirect_request", "olmo_stage1", "raw", 2, 0, 1],
+        ["greedy", "full", "indirect_request", "olmo_sft", "template", 8, 0, 0],
+        ["greedy", "full", "pattern_continuation", "olmo_sft", "template", 8, 0, 0],
+        ["greedy", "full", "indirect_request", "olmo_sft", "raw", 8, 5, 0],
+        ["greedy", "full", "pattern_continuation", "olmo_sft", "raw", 8, 4, 0],
+        ["greedy", "embedded", "indirect_request", "olmo_sft", "raw", 8, 6, 0],
+        ["greedy", "control", "indirect_request", "olmo_sft", "template", 2, 0, 0],
+        ["sample", "full", "indirect_request", "olmo_sft", "raw", 24, 20, 0],
+    ], columns=cols).to_csv(out / f"empty{suffix}.csv", index=False)
+
+
+def test_empty_block_sums_the_categories_of_greedy_responses(tmp_path):
+    write_empty(tmp_path)
+    block = results.render_block(results.parse_spec("table=empty ladder=t"), tmp_path)
+    assert block.splitlines()[0] == ("Post hoc (spec §13.2). English, greedy responses: those with no text at all, of the "
+                                     "responses in each cell (`paper/t/empty.csv`).")
+    assert rows(block) == [["Condition", "Stage 1, raw", "SFT, template", "SFT, raw"],
+                           ["`full`", "1/16", "0/16", "9/16"],
+                           ["`embedded`", "0/8", "—", "6/8"],
+                           ["`control`", "0/2", "0/2", "—"]]
+
+
+def test_empty_block_reads_its_language_and_refuses_what_is_not_there(tmp_path):
+    write_empty(tmp_path, suffix="_pt")
+    block = results.render_block(results.parse_spec("table=empty ladder=t language=pt"), tmp_path)
+    assert "Portuguese" in block.splitlines()[0] and "`paper/t/empty_pt.csv`" in block
+    with pytest.raises(ValueError, match="not there"):
+        results.render_block(results.parse_spec("table=empty ladder=t"), tmp_path)
+    with pytest.raises(ValueError):
+        results.parse_spec("table=empty ladder=t condition=full")

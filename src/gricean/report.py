@@ -224,6 +224,29 @@ def examples(resp_root: Path, models: list[str], expected: dict[str, bool], lang
     return "\n".join(blocks)
 
 
+EMPTY_KEYS = ["mode", "condition", "category", "model", "prompt"]
+CONDITIONS = ("full", "stripped", "embedded", "control")
+
+
+def empty_table(resp: pd.DataFrame, models: list[str], language: str | None = None) -> pd.DataFrame:
+    """Post hoc (spec 13.2): how many stored responses have no text, in one language, one row per cell.
+
+    Every pass is counted, the raw control and the sampled responses included: nothing here rests on a code.
+    `prompt` says whether the prompt was put in the model's template ("template") or not ("raw"); the
+    `embedded` version is never templated, so it is "raw" for every model. `empty` is the empty string, the
+    response of a model that ended at once; `whitespace_only` is a response of spaces or line breaks, kept apart."""
+    df = _one_language(resp[resp["model"].isin(models)], language)
+    text = df["response"]
+    df = df.assign(condition=_condition(df), prompt=np.where(df["template"], "template", "raw"),
+                   empty=text == "", whitespace_only=(text != "") & (text.str.strip() == ""))
+    table = df.groupby(EMPTY_KEYS).agg(n=("response", "size"), empty=("empty", "sum"),
+                                       whitespace_only=("whitespace_only", "sum")).reset_index()
+    order = {"mode": ["greedy", "sample"], "condition": list(CONDITIONS), "model": models,
+             "prompt": ["template", "raw"]}
+    rank = lambda col: col.map(lambda v: order[col.name].index(v)) if col.name in order else col   # noqa: E731
+    return table.sort_values(["mode", "condition", "model", "prompt", "category"], key=rank).reset_index(drop=True)
+
+
 DODGE = 0.07       # distance on the x axis between two categories at one model, in units of one model
 
 
@@ -323,6 +346,8 @@ def build(coded_path: Path, key_path: Path | None, coder2_path: Path | None, res
     for language in shown or [MAIN_LANGUAGE]:               # without responses the main file is written empty
         (out_dir / f"examples{_suffix(language)}.md").write_text(
             examples(resp_root, models, expected, language, coded) if shown else "")
+    for language in shown:                                  # post hoc (spec 13.2)
+        empty_table(resp, models, language).to_csv(out_dir / f"empty{_suffix(language)}.csv", index=False)
     kappa, agree = None, None
     if coded is not None and coder2_path is not None:
         try:

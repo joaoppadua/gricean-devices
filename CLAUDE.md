@@ -29,7 +29,7 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
 - Commit `data/`, `stimuli/neither/`, `adapters/` so tables regenerate without models.
 
 ## Current status (2026-12-02)
-- PRs #1–#23 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`; #20, the author's revision of the verdicts on that page, as `e0d858a`; #21, the chat template explained in the spec and shown in notebook 1, as `8bba0aa`; #22, the display of notebook 2, as `176ffe7`; #23, the count of empty responses, as `807bbb2`). #1–#8: pipeline; pre-run gates + spec revision 2; the
+- PRs #1–#24 are merged into `main` (#12, the self-run ladder, as merge commit `ed15168`; #13, the codebook and the blank sheet for coder 2, as `0d823e6`; #14, coder 2's codes and the agreement measures, as `d0d8518`; #15, the correctness table, as `38eb107`; #16, the figure with Line 2 intervals, as `348dfe1`; #17, the random examples, as `422ccac`; #18, turn completion (a post hoc analysis) and the left panel of the figure, as `2f65ff9`; #19, the results page `paper/RESULTS.md`, as `f0b343a`; #20, the author's revision of the verdicts on that page, as `e0d858a`; #21, the chat template explained in the spec and shown in notebook 1, as `8bba0aa`; #22, the display of notebook 2, as `176ffe7`; #23, the count of empty responses, as `807bbb2`; #24, the count of opening punctuation, as `1603b19`). #1–#8: pipeline; pre-run gates + spec revision 2; the
   78-item stimulus set; removal of the seed dry-run data; the `neither` set and the pre-run fixes
   below; the first real run (`data/responses`, `data/logprobs`); notebooks that run from any
   folder; the Line 1 subset. #9–#11: the blank sheet, the first batch coded, per-language tables.
@@ -270,8 +270,7 @@ readings come apart, run through open base → SFT → DPO → Instruct checkpoi
 - Notebook 2 (PR #22, `176ffe7`) shows each response in its own card as plain text, with empty
   responses labelled. It shows the raw control next to the templated pass: a response seen there
   is not necessarily a Line 1 response.
-- **Opening punctuation, a post hoc count** (2026-12-02, PR #24, open, not merged; branch
-  `opening-punctuation`; spec §13.3): the author saw SFT responses to `stripped` prompts that
+- **Opening punctuation, a post hoc count** (2026-12-02, PR #24, merge commit `1603b19`; spec §13.3): the author saw SFT responses to `stripped` prompts that
   begin with a punctuation mark and asked whether DPO does it less. Definition committed first
   (`e5622ed`), outcome apart. `gricean.opening`: first visible character of every stored response
   to the 24 + 6 ablated items, `full` and `stripped`; marks read from `stimuli/ablation.yaml`;

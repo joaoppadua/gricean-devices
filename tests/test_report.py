@@ -522,3 +522,50 @@ def test_build_writes_the_examples_of_each_language(tmp_path: Path):
     assert "m_sft answers ir" in (tmp_path / "paper" / "examples.md").read_text()
     assert "m_sft answers pt_" in (tmp_path / "paper" / "examples_pt.md").read_text()
     assert "pt_" not in (tmp_path / "paper" / "examples.md").read_text()
+
+
+# --- empty responses, post hoc (spec 13.2) ---
+
+def empty_rows(resp: Path):
+    """A base model and a tuned one. The tuned one is silent on raw text and on the untemplated `embedded` version."""
+    base = [_response("m_base", False, "ir0", "indirect_request", response=""),
+            _response("m_base", False, "ir1", "indirect_request"),
+            _response("m_base", False, "ir_c", "indirect_request", control=True, response=" \n"),
+            _response("m_base", False, "pt_ir", "indirect_request", language="pt", response="")]
+    sft = [_response("m_sft", True, "ir0", "indirect_request"),
+           _response("m_sft", True, "ir1", "indirect_request"),
+           _response("m_sft", False, "ir0", "indirect_request", version="embedded", response=""),
+           _response("m_sft", True, "ir0", "indirect_request", mode="sample", seed=1, response="")]
+    raw = [_response("m_sft", False, "ir0", "indirect_request", response=""),
+           _response("m_sft", False, "ir1", "indirect_request", response="")]
+    for name, rs in {"m_base__raw": base, "m_sft__tmpl": sft, "m_sft__raw": raw}.items():
+        write_jsonl(resp / f"{name}.jsonl", rs)
+    return resp
+
+
+def test_empty_table_counts_responses_without_text_by_model_and_prompt_form(tmp_path: Path):
+    t = R.empty_table(R._load_rows(empty_rows(tmp_path)), MODELS, "en")
+    assert list(t.columns) == ["mode", "condition", "category", "model", "prompt", "n", "empty", "whitespace_only"]
+    cell = lambda **k: t.loc[(t[list(k)] == pd.Series(k)).all(axis=1), ["n", "empty", "whitespace_only"]].values.tolist()  # noqa: E731
+    assert cell(mode="greedy", condition="full", model="m_base", prompt="raw") == [[2, 1, 0]]
+    assert cell(mode="greedy", condition="control", model="m_base", prompt="raw") == [[1, 0, 1]]   # not the empty string
+    assert cell(mode="greedy", condition="full", model="m_sft", prompt="template") == [[2, 0, 0]]
+    assert cell(mode="greedy", condition="full", model="m_sft", prompt="raw") == [[2, 2, 0]]
+    # the `embedded` version is stored with the templated pass but was never templated: it is a raw prompt
+    assert cell(mode="greedy", condition="embedded", model="m_sft", prompt="raw") == [[1, 1, 0]]
+    assert cell(mode="sample", condition="full", model="m_sft", prompt="template") == [[1, 1, 0]]
+    assert list(dict.fromkeys(t["model"])) == MODELS                 # ladder order
+    assert R.empty_table(R._load_rows(tmp_path), MODELS, "pt")[["n", "empty"]].values.tolist() == [[1, 1]]
+
+
+def test_empty_table_never_pools_languages(tmp_path: Path):
+    with pytest.raises(ValueError, match="language"):
+        R.empty_table(R._load_rows(empty_rows(tmp_path)), MODELS)
+
+
+def test_build_writes_the_empty_table_of_each_language(tmp_path: Path):
+    empty_rows(tmp_path / "resp")
+    R.build(tmp_path / "no_sheet.csv", None, None, tmp_path / "resp", tmp_path / "lp", MODELS, tmp_path / "paper",
+            EXPECTED)
+    en = pd.read_csv(tmp_path / "paper" / "empty.csv")
+    assert int(en["empty"].sum()) == 5 and (tmp_path / "paper" / "empty_pt.csv").exists()

@@ -9,6 +9,7 @@ def _():
     import marimo as mo
     from gricean.paths import enter_repo_root
     enter_repo_root(mo.notebook_dir())   # package paths are relative to the repo root
+    import html
     import pandas as pd
     from pathlib import Path
     from gricean.io import read_jsonl
@@ -16,7 +17,7 @@ def _():
     from gricean.generate import response_path
     from gricean import cli
 
-    return cli, ladders, mo, pd, read_jsonl, response_path
+    return cli, html, ladders, mo, pd, read_jsonl, response_path
 
 
 @app.cell
@@ -49,20 +50,25 @@ def _(mo, resp):
 
 
 @app.cell
-def _(item, mo, models, resp, version):
+def _(html, item, mo, models, resp, version):
+    # One card per model and condition, one under the other. The response is shown as plain text,
+    # with its own line breaks and nothing read as Markdown (a line "### Instruction:" is not a heading).
+    _pre = '<pre style="white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 0.85rem;">{}</pre>'
+    _cards = []
     if len(resp) and item.value:
-        sub = resp[(resp["item_id"] == item.value) & (resp["version"] == version.value) & (resp["mode"] == "greedy")]
-        cols = []
+        _sub = resp[(resp["item_id"] == item.value) & (resp["version"] == version.value) & (resp["mode"] == "greedy")]
         for _m in models:
             for _tmpl in (True, False):
-                r = sub[(sub["model"] == _m) & (sub["template"] == _tmpl)]
-                if len(r):
-                    cols.append(mo.md(f"**{_m}** ({'template' if _tmpl else 'raw'})\n\n{r.iloc[0]['response']}"))
-        out = mo.hstack(cols, wrap=True)
-    else:
-        out = mo.md("")
+                _r = _sub[(_sub["model"] == _m) & (_sub["template"] == _tmpl)]
+                if len(_r):
+                    _text = _r.iloc[0]["response"]
+                    _body = (mo.Html(_pre.format(html.escape(_text))) if _text.strip()
+                             else mo.md("*(empty response)*" if not _text else "*(only spaces or line breaks)*"))
+                    _cards.append(mo.vstack([mo.md(f"**{_m}** · {'template' if _tmpl else 'raw text'}"),
+                                             mo.callout(_body, kind="neutral")], gap=0.25))
+    out = mo.vstack(_cards, gap=1.25) if _cards else mo.md("No greedy response stored for this item and version.")
     out
-    return
+    return (out,)
 
 
 @app.cell
